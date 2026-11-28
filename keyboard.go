@@ -6,6 +6,7 @@ func newKeyboard() tgbotapi.ReplyKeyboardMarkup {
 	row := tgbotapi.NewKeyboardButtonRow(
 		tgbotapi.NewKeyboardButton("task"),
 		tgbotapi.NewKeyboardButton("list"),
+		tgbotapi.NewKeyboardButton("delete"),
 	)
 
 	return tgbotapi.NewReplyKeyboard(row)
