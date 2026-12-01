@@ -1,15 +1,20 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
+	"os"
+	"time"
+	"todolist_bot/handler"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/redis/go-redis/v9"
 )
 
 func main() {
-	token := "9126197432:AAGf-LQL8SjmXFU1vy9Pm8klifIThaa2Y2E"
+	token := os.Getenv("TODOLIST_TOKEN")
 	if token == "" {
 		log.Fatal("TODOLIST_TOKEN is required")
 	}
@@ -29,12 +34,31 @@ func main() {
 	}
 	log.Println("connected to PostgreSQL")
 
-	updateConfig := tgbotapi.NewUpdate(0)
+	redisAddr := os.Getenv("REDIS_ADDR")
+	if redisAddr == "" {
+		redisAddr = "localhost:6379"
+	}
+	redisClient := redis.NewClient(&redis.Options{Addr: redisAddr})
+	defer redisClient.Close()
 
+	redisCtx, cancelRedis := context.WithTimeout(context.Background(), 5*time.Second)
+	err = redisClient.Ping(redisCtx).Err()
+	cancelRedis()
+	if err != nil {
+		log.Fatalf("connect to Redis at %s: %v", redisAddr, err)
+	}
+	log.Printf("connected to Redis at %s", redisAddr)
+
+	if _, err := bot.Request(tgbotapi.DeleteWebhookConfig{}); err != nil {
+		log.Fatalf("delete webhook: %v", err)
+	}
+
+	updateConfig := tgbotapi.NewUpdate(0)
 	updateConfig.Timeout = 30
-	keyboard := newKeyboard()
 	updates := bot.GetUpdatesChan(updateConfig)
+
 	for update := range updates {
-		handleUpdate(bot, update, keyboard, db)
+		log.Printf("received update %d", update.UpdateID)
+		handler.HandleUpdate(bot, update, numericKeyboard, db, redisClient)
 	}
 }
