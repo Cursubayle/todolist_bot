@@ -1,0 +1,41 @@
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    environment:
+      TODOLIST_TOKEN: ${TODOLIST_TOKEN:?Add TODOLIST_TOKEN to .env}
+      DATABASE_URL: postgres://todolist:todolist_dev@postgres:5432/todolist?sslmode=disable
+      REDIS_ADDR: redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: todolist
+      POSTGRES_PASSWORD: todolist_dev
+      POSTGRES_DB: todolist
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./app/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U todolist -d todolist"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:

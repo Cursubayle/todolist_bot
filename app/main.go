@@ -25,7 +25,10 @@ func main() {
 		log.Fatalf("create Telegram bot: %v", err)
 	}
 	log.Printf("Telegram bot authorized: username=%s", bot.Self.UserName)
-	databaseURL := "postgres://todolist:todolist@localhost:5432/todolist?sslmode=disable"
+	databaseURL := os.Getenv("DATABASE_URL")
+	if databaseURL == "" {
+		databaseURL = "postgres://todolist:todolist@localhost:5432/todolist?sslmode=disable"
+	}
 	db, err := sql.Open("pgx", databaseURL)
 	if err != nil {
 		log.Fatalf("open database: %v", err)
